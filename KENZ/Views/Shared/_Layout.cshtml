@@ -1,0 +1,47 @@
+﻿@inject KENZ.Services.StoreService StoreService
+@{
+    var storeSettings = await StoreService.GetSettings();
+    var whatsappNumber = storeSettings.WhatsAppNumber;
+    var configuredLogoUrl = storeSettings.StoreLogoUrl;
+    var bundledLogo = string.IsNullOrWhiteSpace(configuredLogoUrl)
+        || configuredLogoUrl.Equals("/images/kenz-logo.jpg", StringComparison.OrdinalIgnoreCase)
+        || configuredLogoUrl.Equals("/images/kenz-logo-dark.png", StringComparison.OrdinalIgnoreCase)
+        || configuredLogoUrl.Equals("/images/kenz-logo-light.png", StringComparison.OrdinalIgnoreCase);
+    var lightSurfaceLogoUrl = bundledLogo ? Url.Content("~/images/kenz-logo-dark.png") : configuredLogoUrl;
+    var darkSurfaceLogoUrl = bundledLogo ? Url.Content("~/images/kenz-logo-light.png") : configuredLogoUrl;
+    var faviconUrl = string.IsNullOrWhiteSpace(storeSettings.FaviconUrl) || storeSettings.FaviconUrl.Equals("/images/kenz-logo.jpg", StringComparison.OrdinalIgnoreCase)
+        ? Url.Content("~/images/kenz-logo-dark.png") : storeSettings.FaviconUrl;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="@(ViewData["Description"] ?? "Considered accessories for the moments that make you, you. Shop the KENZ edit.")" />
+    <meta property="og:type" content="@(ViewData["OgType"] ?? "website")" />
+    <meta property="og:title" content="@(ViewData["Title"] ?? storeSettings.StoreName)" />
+    <meta property="og:description" content="@(ViewData["Description"] ?? "Considered accessories for the moments that make you, you. Shop the KENZ edit.")" />
+    @if (ViewData["OgImage"] is string ogImage && !string.IsNullOrWhiteSpace(ogImage)) { <meta property="og:image" content="@ogImage" /> }
+    @if (ViewData["Canonical"] is string canonical && !string.IsNullOrWhiteSpace(canonical)) { <link rel="canonical" href="@canonical" /> }
+    <title>@ViewData["Title"]</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="manifest" href="~/manifest.webmanifest" asp-append-version="true" />
+    <meta name="theme-color" content="#3d281b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="KENZ" />
+    <link rel="icon" href="@faviconUrl" />
+    <link rel="apple-touch-icon" sizes="180x180" href="@Url.Content("~/images/apple-touch-icon.png")" />
+</head>
+<body data-whatsapp-number="@whatsappNumber">
+    <header class="site-header"><a class="wordmark" asp-controller="Home" asp-action="Index"><img class="store-logo" src="@lightSurfaceLogoUrl" alt="@storeSettings.StoreName Accessories" /></a><nav class="main-nav"><a href="/#shop">Shop all</a><a href="/#shop" data-nav-filter="women">For her</a><a href="/#shop" data-nav-filter="men">For him</a><a href="/#story">Our story</a></nav><div class="header-actions"><button class="install-app" id="install-app" type="button" hidden aria-label="Install KENZ on your device">⇩ <span>Install</span></button><a href="/#shop" class="search-shortcut">SEARCH <span>⌕</span></a><button class="bag-button" id="open-cart">BAG <span id="header-count">0</span></button><button class="mobile-menu" aria-label="Open menu">☰</button></div></header>
+    <main>@RenderBody()</main>
+    <footer class="site-footer" id="story"><div class="footer-top"><div><a class="wordmark footer-logo" href="/"><img class="store-logo" src="@darkSurfaceLogoUrl" alt="@storeSettings.StoreName Accessories" /></a><p>@storeSettings.StoreDescription</p></div><div class="footer-links"><div><b>EXPLORE</b><a href="/#shop">Shop all</a><a href="/#shop" data-nav-filter="women">For her</a><a href="/#shop" data-nav-filter="men">For him</a></div><div><b>LET'S TALK</b><a href="https://wa.me/@whatsappNumber" target="_blank" rel="noreferrer">WhatsApp us ↗</a><a href="mailto:@storeSettings.ContactEmail">@storeSettings.ContactEmail</a><a href="@(string.IsNullOrWhiteSpace(storeSettings.InstagramUrl) ? "#" : storeSettings.InstagramUrl)" target="_blank" rel="noreferrer">Instagram ↗</a><a href="@(string.IsNullOrWhiteSpace(storeSettings.FacebookUrl) ? "#" : storeSettings.FacebookUrl)" target="_blank" rel="noreferrer">Facebook ↗</a></div></div></div><div class="footer-bottom"><span>© 2026 @storeSettings.StoreName STUDIO · CAIRO, EGYPT</span><span>MADE WITH INTENTION <b>✳</b></span><span><a href="/Home/Privacy">Privacy</a> &nbsp; · &nbsp; <a href="/Home/Terms">Terms</a> &nbsp; · &nbsp; <a href="/Home/Delivery">Delivery</a></span></div></footer>
+    <a class="whatsapp-float" href="https://wa.me/@whatsappNumber" target="_blank" rel="noreferrer" aria-label="Contact KENZ on WhatsApp"><span>◉</span> TALK TO US</a>
+    @await RenderSectionAsync("Scripts", required: false)
+    <script src="~/js/pwa.js" asp-append-version="true"></script>
+</body>
+</html>

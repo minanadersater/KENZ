@@ -1,0 +1,78 @@
+﻿@using KENZ.Models
+@{
+    Layout = null;
+    ViewData["Title"] = "KENZ Admin";
+    var storeData = ViewBag.Data as StoreData ?? new StoreData();
+    var initialProducts = storeData.Products ?? new List<StoreProduct>();
+    var initialCats = storeData.Categories ?? new List<StoreCategory>();
+    var adminSettings = ViewBag.Settings as StoreSettingsRequest ?? new StoreSettingsRequest();
+    var configuredAdminLogo = adminSettings.StoreLogoUrl;
+    var bundledAdminLogo = string.IsNullOrWhiteSpace(configuredAdminLogo)
+        || configuredAdminLogo.Equals("/images/kenz-logo.jpg", StringComparison.OrdinalIgnoreCase)
+        || configuredAdminLogo.Equals("/images/kenz-logo-dark.png", StringComparison.OrdinalIgnoreCase)
+        || configuredAdminLogo.Equals("/images/kenz-logo-light.png", StringComparison.OrdinalIgnoreCase);
+    var adminLogoUrl = bundledAdminLogo ? Url.Content("~/images/kenz-logo-light.png") : configuredAdminLogo;
+}
+<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>KENZ — Store Admin</title><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet"/><link rel="stylesheet" href="~/css/admin.css" asp-append-version="true"/></head>
+<body class="admin-page"><aside class="sidebar"><a href="/" class="admin-brand"><img class="admin-brand-logo" src="@adminLogoUrl" alt="KENZ Accessories"/><small>ADMIN</small></a><div class="side-label">STORE MANAGEMENT</div><nav><button class="side-link active" data-tab="overview">◫ &nbsp; Overview</button><button class="side-link" data-tab="products">▦ &nbsp; Products & inventory</button><button class="side-link" data-tab="categories">◇ &nbsp; Categories</button><button class="side-link" data-tab="orders">▤ &nbsp; Orders</button><button class="side-link" data-tab="customers">♙ &nbsp; Customers</button><button class="side-link" data-tab="coupons">✳ &nbsp; Coupons</button><button class="side-link" data-tab="settings">⚙ &nbsp; Store settings</button></nav><div class="side-bottom"><a href="/" target="_blank">View storefront ↗</a><form method="post" action="/admin/logout"><button>Sign out ⟶</button></form></div></aside>
+<main class="admin-main"><header class="admin-top"><div><span class="eyebrow">WEDNESDAY · KENZ STORE</span><h1 id="page-title">Overview</h1></div><div class="admin-profile"><span class="status-dot"></span> Store is live <b>@User.Identity?.Name</b></div></header><div id="notice" class="notice" role="status"></div>
+<section class="tab-panel active" id="overview"><div class="stats" id="stats"></div><div class="panel two-col"><div><div class="panel-head"><div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent orders</h2></div><button class="link-button" data-jump="orders">View all ↗</button></div><div id="recent-orders"></div></div><div><div class="panel-head"><div><p class="eyebrow">STOCK CHECK</p><h2>Inventory watch</h2></div><button class="link-button" data-jump="products">Manage ↗</button></div><div id="stock-watch"></div><div class="panel-head movement-title"><div><p class="eyebrow">INVENTORY HISTORY</p><h2>Stock movements</h2></div></div><div id="inventory-history"></div></div></div></section>
+<section class="tab-panel" id="products"><div class="section-toolbar"><div><p class="eyebrow">CATALOGUE</p><h2>Products & inventory</h2></div><button class="primary" id="new-product">＋ Add product</button></div><div class="panel table-wrap"><table><thead><tr><th>PRODUCT</th><th>CATEGORY</th><th>PRICE</th><th>STOCK</th><th>STATUS</th><th></th></tr></thead><tbody id="products-table">
+@if (initialProducts.Count > 0)
+{
+    @foreach (var p in initialProducts)
+    {
+        <tr>
+            <td>
+                <div class="product-cell">
+                    @if (!string.IsNullOrWhiteSpace(p.ImageUrl))
+                    {
+                        <img src="@p.ImageUrl" alt="@p.Name" />
+                    }
+                    <span>
+                        <b>@p.Name</b>
+                        <small>@(p.Featured ? "Featured · " : "")@(p.Active ? "" : "Inactive")</small>
+                    </span>
+                </div>
+            </td>
+            <td>@p.Category</td>
+            <td>
+                @if (p.DiscountPrice.HasValue)
+                {
+                    <s>EGP @p.Price.ToString("N0")</s> <span>EGP @p.DiscountPrice.Value.ToString("N0")</span>
+                }
+                else
+                {
+                    <span>EGP @p.Price.ToString("N0")</span>
+                }
+            </td>
+            <td><span class="stock-number @(p.Stock <= 5 ? "warn" : "")">@p.Stock</span></td>
+            <td><span class="pill @(p.Active ? "confirmed" : "cancelled")">@(p.Active ? "Active" : "Inactive")</span></td>
+            <td class="actions">
+                <button class="text-action" data-edit="@p.Id">Edit</button>
+                <button class="text-action danger" data-delete-product="@p.Id">Delete</button>
+            </td>
+        </tr>
+    }
+}
+else
+{
+    <tr><td colspan="6" class="empty">No products yet.</td></tr>
+}
+</tbody></table></div><div class="edit-panel panel" id="product-editor"><div class="panel-head"><div><p class="eyebrow">PRODUCT DETAILS</p><h2 id="product-form-title">Add a product</h2></div><button class="plain-button" id="cancel-product">Close ×</button></div><form id="product-form" class="form-grid"><input type="hidden" id="product-id"/><label>Product name<input id="product-name" required maxlength="120"/></label><label>Category<select id="product-category"></select></label><label>Description<input id="product-description" maxlength="2000"/></label><label>Image URL<input id="product-image" maxlength="500"/></label><label class="wide">Upload image (JPG, PNG, WebP · max 5 MB)<input id="product-file" type="file" accept="image/jpeg,image/png,image/webp" multiple/></label><label class="wide">Additional image URLs — one per line<textarea id="product-gallery" rows="4" placeholder="https://… or /uploads/…"></textarea></label><label>Price (EGP)<input id="product-price" type="number" min="0" step="1" required/></label><label>Sale price (EGP)<input id="product-sale" type="number" min="0" step="1"/></label><label>Base stock (used only when variants are empty)<input id="product-stock" type="number" min="0" step="1" required/></label><label class="wide">Variants — one per line: color | size | SKU | stock | optional price | active<textarea id="product-variants" rows="5" placeholder="Gold | Small | SOL-G-S | 5 | 1250 | yes&#10;Silver | Medium | SOL-S-M | 8 | 1300 | yes"></textarea><small>When variants are listed, the product's stock total is calculated from their active quantities. Put “no” in the final column to deactivate a variant.</small></label><div class="check-row"><label><input id="product-active" type="checkbox" checked/> Active</label><label><input id="product-featured" type="checkbox"/> Featured</label></div><button class="primary">Save product</button></form></div></section>
+<section class="tab-panel" id="categories"><div class="section-toolbar"><div><p class="eyebrow">PRODUCT ORGANIZATION</p><h2>Categories</h2></div></div><div class="panel coupon-form"><form id="category-form"><input type="hidden" id="category-id"/><label>Category name<input id="category-name" required maxlength="120"/></label><label>Parent category<select id="category-parent"><option value="">Main category</option></select></label><label>Display order<input id="category-order" type="number" min="0" value="10"/></label><label class="wide">Description<input id="category-description" maxlength="2000"/></label><label class="wide">Image URL<input id="category-image" maxlength="500"/></label><label class="coupon-active"><input id="category-active" type="checkbox" checked/> Active</label><button class="primary">Save category</button><button class="plain-button" type="button" id="clear-category">Clear form</button></form></div><div class="panel table-wrap"><table><thead><tr><th>NAME</th><th>SLUG</th><th>PARENT</th><th>PRODUCTS</th><th>STATUS</th><th></th></tr></thead><tbody id="categories-table"></tbody></table></div></section>
+<section class="tab-panel" id="orders"><div class="section-toolbar"><div><p class="eyebrow">CUSTOMER ORDERS</p><h2>Order management</h2></div><div class="order-filters"><input class="table-search" id="order-search" placeholder="Search reference, name, phone"/><select id="order-status-filter"><option value="">All statuses</option><option>Pending</option><option>Confirmed</option><option>Preparing</option><option>Shipped</option><option>Delivered</option><option>Cancelled</option></select><input id="order-date-from" type="date" aria-label="From date"/><input id="order-date-to" type="date" aria-label="To date"/></div></div><div class="panel table-wrap"><table><thead><tr><th>REFERENCE / DATE</th><th>CUSTOMER</th><th>ITEMS</th><th>TOTAL</th><th>STATUS</th><th>HISTORY</th></tr></thead><tbody id="orders-table"></tbody></table></div></section>
+<section class="tab-panel" id="customers"><div class="section-toolbar"><div><p class="eyebrow">CUSTOMER BOOK</p><h2>Customers</h2></div><input class="table-search" id="customer-search" placeholder="Search name or phone"/></div><div class="panel table-wrap"><table><thead><tr><th>CUSTOMER</th><th>PHONE</th><th>ADDRESS</th><th>ORDERS</th><th>SPENT</th><th></th></tr></thead><tbody id="customers-table"></tbody></table></div></section>
+<section class="tab-panel" id="coupons"><div class="section-toolbar"><div><p class="eyebrow">PROMOTIONS</p><h2>Discount coupons</h2></div></div><div class="panel coupon-form"><form id="coupon-form"><label>Code<input id="coupon-code" required placeholder="WELCOME10"/></label><label>Type<select id="coupon-type"><option value="percent">Percentage</option><option value="fixed">Fixed EGP</option></select></label><label>Value<input id="coupon-value" type="number" min="0.01" step="0.01" required/></label><label>Minimum order<input id="coupon-min" type="number" min="0" value="0"/></label><label>Maximum discount<input id="coupon-max" type="number" min="0" placeholder="No cap"/></label><label>Usage limit<input id="coupon-limit" type="number" min="1" placeholder="Unlimited"/></label><label>Starts at<input id="coupon-start" type="datetime-local"/></label><label>Expires at<input id="coupon-expiry" type="datetime-local"/></label><label class="coupon-active"><input id="coupon-active" type="checkbox" checked/> Active</label><button class="primary">Save coupon</button><button class="plain-button" id="cancel-coupon-edit" type="button" hidden>Cancel edit</button></form></div><div class="panel table-wrap"><table><thead><tr><th>CODE</th><th>OFFER</th><th>MINIMUM</th><th>USAGE</th><th>STATUS</th><th></th></tr></thead><tbody id="coupons-table"></tbody></table></div></section>
+<section class="tab-panel" id="settings"><div class="section-toolbar"><div><p class="eyebrow">STORE PROFILE & HOMEPAGE</p><h2>Store settings</h2></div></div><div class="panel settings-panel"><form id="settings-form" class="form-grid"><label>Store name<input id="settings-name" required/></label><label class="wide">Store description<input id="settings-description" maxlength="500"/></label><label>Logo URL<input id="settings-logo" maxlength="500"/></label><label>Upload logo (JPG, PNG, WebP · max 5 MB)<input id="settings-logo-file" type="file" accept="image/jpeg,image/png,image/webp"/></label><label>Favicon URL<input id="settings-favicon" maxlength="500"/></label><label>Upload favicon (PNG or WebP · max 5 MB)<input id="settings-favicon-file" type="file" accept="image/png,image/webp"/></label><label>WhatsApp number<input id="settings-whatsapp" required pattern="[0-9]{8,15}"/><small>Use country code, digits only. Example: 2010XXXXXXXX</small></label><label>Instagram URL<input id="settings-instagram" type="url"/></label><label>Facebook URL<input id="settings-facebook" type="url"/></label><label>Contact email<input id="settings-email" type="email"/></label><label>Low-stock threshold<input id="settings-threshold" type="number" min="0"/></label><label class="wide">Delivery information shown on the site<textarea id="settings-delivery" rows="4" maxlength="1000"></textarea><small>Shown in the homepage announcement and on the Delivery page.</small></label><label class="wide">Privacy policy<textarea id="settings-privacy" rows="8" maxlength="2000" placeholder="Write your privacy policy for customers here"></textarea></label><label class="wide">Terms and conditions<textarea id="settings-terms" rows="8" maxlength="2000" placeholder="Write your store terms here"></textarea></label><div class="wide settings-divider"><p class="eyebrow">HOMEPAGE HERO</p></div><label>Headline<input id="settings-hero-headline" maxlength="160"/></label><label>Accent line<input id="settings-hero-accent" maxlength="160"/></label><label class="wide">Description<input id="settings-hero-description" maxlength="500"/></label><label class="wide">Hero image URL<input id="settings-hero-image" maxlength="500"/></label><label class="wide">Upload hero image (JPG, PNG, WebP · max 5 MB)<input id="settings-hero-file" type="file" accept="image/jpeg,image/png,image/webp"/></label><div class="wide settings-divider"><p class="eyebrow">HOMEPAGE PRODUCT SECTIONS</p></div><div class="check-row wide"><label><input id="settings-show-featured" type="checkbox"/> Featured products</label><label><input id="settings-show-bestsellers" type="checkbox"/> Best sellers</label><label><input id="settings-show-arrivals" type="checkbox"/> New arrivals</label><label><input id="settings-show-offers" type="checkbox"/> Special offers</label></div><button class="primary">Save settings</button></form></div>@if (User.IsInRole("Admin")) { <div class="panel settings-panel admin-accounts-panel"><div class="panel-head"><div><p class="eyebrow">ADMIN ACCOUNT & SECURITY</p><h2>Administrator accounts</h2></div></div><form id="account-form" class="form-grid"><label>Username<input id="account-username" minlength="3" maxlength="120" required/></label><label>Password<input id="account-password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"/><small>Use at least 12 characters.</small></label><label>Role<select id="account-role"><option value="Admin">Administrator</option></select></label><button class="primary">Create account</button></form><form id="password-form" class="form-grid"><div class="wide settings-divider"><p class="eyebrow">CHANGE YOUR PASSWORD</p></div><label>Current password<input id="password-current" type="password" required autocomplete="current-password"/></label><label>New password<input id="password-new" type="password" minlength="12" maxlength="128" required autocomplete="new-password"/><small>Use at least 12 characters.</small></label><button class="primary">Update password</button></form><div id="accounts-list"></div></div> }<p class="settings-hint">Admin accounts are stored in SQL Server with one-way password hashes. Initial admin is created from environment credentials when the accounts table is first initialized.</p></section>
+</main><script id="server-store-data" type="application/json">
+@Html.Raw(System.Text.Json.JsonSerializer.Serialize(storeData, new System.Text.Json.JsonSerializerOptions {
+    ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
+    PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+}))
+</script>
+<script src="~/js/admin.js" asp-append-version="true"></script></body></html>
+
+
+
+

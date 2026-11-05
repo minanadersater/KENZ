@@ -1,0 +1,68 @@
+@{
+    var settings = ViewBag.StoreSettings as StoreSettingsRequest ?? new StoreSettingsRequest();
+    ViewData["Title"] = settings.StoreName + " — Objects of desire";
+}
+
+<div class="announcement">@(string.IsNullOrWhiteSpace(settings.DeliveryInfo) ? "Your Style, Your Signature ✨Thoughtfully selected pieces for every day." : settings.DeliveryInfo) <span>✦</span> Stainless Steel & 18K Gold Plated </div>
+<section class="hero">
+    <div class="hero-copy">
+        <p class="eyebrow">THE EVERYDAY, ELEVATED</p>
+        <h1>@settings.HeroHeadline<br /><em>@settings.HeroAccent</em></h1>
+        <p class="hero-sub">@settings.HeroDescription</p>
+        <a class="button button-dark" href="#shop">Explore the collection <span>↗</span></a>
+        <div class="hero-note"><span class="note-line"></span> CURATED IN CAIRO · WORN EVERYWHERE</div>
+    </div>
+    <div class="hero-image" role="img" aria-label="KENZ featured collection">
+        @if (!string.IsNullOrWhiteSpace(settings.HeroImageUrl)) { <img class="hero-custom" src="@settings.HeroImageUrl" alt="KENZ featured accessories" /> }
+        <div class="image-caption"><span>01 / 03</span><span>THE GOLDEN HOUR EDIT</span></div>
+    </div>
+    <div class="hero-stamp">@settings.StoreName<br /><small></small></div>
+</section>
+
+<div class="ticker"><div>FIND YOUR FOREVER PIECE <span>✳</span> MADE FOR THE MOMENT <span>✳</span> A LITTLE MORE YOU <span>✳</span> FIND YOUR FOREVER PIECE <span>✳</span> MADE FOR THE MOMENT <span>✳</span></div></div>
+
+@if (settings.ShowFeaturedSection) { <section class="shop-section curated-section"><div class="section-heading"><div><p class="eyebrow">HANDPICKED FOR YOU</p><h2>Featured <em>pieces.</em></h2></div></div><div class="product-grid" id="featured-grid"></div></section> }
+@if (settings.ShowBestSellersSection) { <section class="shop-section curated-section"><div class="section-heading"><div><p class="eyebrow">LOVED BY THE KENZ COMMUNITY</p><h2>Best <em>sellers.</em></h2></div></div><div class="product-grid" id="bestsellers-grid"></div></section> }
+@if (settings.ShowNewArrivalsSection) { <section class="shop-section curated-section"><div class="section-heading"><div><p class="eyebrow">FRESH FROM THE STUDIO</p><h2>New <em>arrivals.</em></h2></div></div><div class="product-grid" id="arrivals-grid"></div></section> }
+@if (settings.ShowOffersSection) { <section class="shop-section curated-section"><div class="section-heading"><div><p class="eyebrow">A LITTLE SOMETHING EXTRA</p><h2>Special <em>offers.</em></h2></div></div><div class="product-grid" id="offers-grid"></div></section> }
+
+<section class="shop-section" id="shop">
+    <div class="section-heading">
+        <div><p class="eyebrow">THE KENZ COLLECTION</p><h2>Good things, <em>well chosen.</em></h2></div>
+        <p class="section-description">Pieces with personality, made for wherever the day takes you.</p>
+    </div>
+    <div class="shop-tools">
+        <div class="filters" role="group" aria-label="Filter products">
+            <button class="filter active" data-filter="all">All pieces <span>08</span></button>
+            <button class="filter" data-filter="women">For her</button>
+            <button class="filter" data-filter="men">For him</button>
+        </div>
+        <div class="shop-controls">
+            <label class="search-box"><span>⌕</span><input id="search" type="search" placeholder="Find your piece" aria-label="Search products" /></label>
+            <select id="availability" aria-label="Filter availability"><option value="all">Availability: All</option><option value="available">In stock</option><option value="out">Out of stock</option></select>
+            <label class="price-filter"><span>EGP</span><input id="price-min" type="number" min="0" placeholder="Min" aria-label="Minimum price"/><span>–</span><input id="price-max" type="number" min="0" placeholder="Max" aria-label="Maximum price"/></label>
+            <select id="sort" aria-label="Sort products"><option value="featured">Sort: Featured</option><option value="newest">Newest</option><option value="popular">Popularity</option><option value="low">Price: Low to high</option><option value="high">Price: High to low</option></select>
+        </div>
+    </div>
+    <div class="product-grid" id="product-grid"></div>
+    <div class="collection-foot"><span>SHOWING THE KENZ EDIT</span><span>01 — 08</span></div>
+</section>
+
+<section class="brand-note"><div class="brand-mark">K.</div><div><p class="eyebrow">A NOTE FROM KENZ</p><h2>Wear what<br />feels like <em>you.</em></h2><p>We believe the best accessories don't just finish a look. They become part of your story. Find the piece you'll reach for, again and again.</p><a href="#shop" class="text-link">Meet your new favorite <span>↗</span></a></div><div class="brand-photo" role="img" aria-label="Thoughtfully styled jewelry"></div></section>
+
+<section class="newsletter"><p class="eyebrow">A LITTLE SOMETHING IN YOUR INBOX</p><h2>Good things are <em>coming.</em></h2><form id="newsletter-form"><input type="email" placeholder="Your email address" aria-label="Email address" required /><button type="submit">COUNT ME IN ↗</button></form><small id="newsletter-message">New arrivals, considered edits, and the occasional treat.</small></section>
+
+<div class="cart-overlay" id="cart-overlay"></div>
+<aside class="cart-drawer" id="cart-drawer" aria-label="Shopping bag" aria-hidden="true">
+    <div class="drawer-head"><div><p class="eyebrow">YOUR KENZ EDIT</p><h2>Your bag <span id="cart-count">(0)</span></h2></div><button class="close-cart" id="close-cart" aria-label="Close shopping bag">×</button></div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-footer"><div class="subtotal"><span>Subtotal</span><strong id="cart-subtotal">EGP 0</strong></div><p>Delivery is calculated when we confirm your order.</p><button class="button button-dark checkout-open" id="checkout-open">Continue to checkout <span>↗</span></button><small>Guest checkout · no account needed</small></div>
+</aside>
+
+<div class="modal-backdrop" id="checkout-modal" aria-hidden="true">
+    <div class="checkout-card"><button class="close-checkout" id="close-checkout" aria-label="Close checkout">×</button><p class="eyebrow">JUST A FEW DETAILS</p><h2>Almost <em>yours.</em></h2><p class="checkout-intro">Add your details and we'll prepare your order in WhatsApp.</p>
+        <form id="checkout-form"><label>Full name<input name="name" autocomplete="name" required placeholder="Your name" /></label><label>Phone number<input name="phone" autocomplete="tel" required type="tel" placeholder="01X XXX XXXX" /></label><label>Delivery address<textarea name="address" autocomplete="street-address" required rows="2" placeholder="Area, street, building"></textarea></label><label>Coupon code <span class="optional">OPTIONAL</span><input name="coupon" placeholder="Enter a code" /></label><label>Anything else? <span class="optional">OPTIONAL</span><textarea name="notes" rows="2" placeholder="A note for us"></textarea></label><p class="checkout-error" id="checkout-error" role="alert"></p><button class="button button-dark" type="submit">Place order on WhatsApp <span>↗</span></button><small>Your order will be saved before WhatsApp opens.</small></form>
+    </div>
+</div>
+
+@section Scripts { <script src="~/js/site.js" asp-append-version="true"></script> }

@@ -1,0 +1,50 @@
+@model ProductDetailsViewModel
+@{
+    var product=Model.Product;
+    var images=(product.Images.OrderBy(i=>i.DisplayOrder).Select(i=>i.Url).Prepend(product.ImageUrl).Where(s=>!string.IsNullOrWhiteSpace(s)).Distinct().ToList());
+    var variants=product.Variants.Where(v=>v.Active).ToList();
+    var canOrder=variants.Count>0?variants.Any(v=>v.Stock>0):product.Stock>0;
+    var absoluteProductUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/product/{Uri.EscapeDataString(product.Id)}";
+    var schema = new Dictionary<string, object?> { ["@context"] = "https://schema.org", ["@type"] = "Product", ["name"] = product.Name, ["description"] = product.Description, ["image"] = images, ["sku"] = product.Id, ["category"] = product.CategoryInfo?.Name ?? product.Category, ["offers"] = new Dictionary<string, object?> { ["@type"] = "Offer", ["priceCurrency"] = "EGP", ["price"] = product.DiscountPrice ?? product.Price, ["availability"] = canOrder ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", ["url"] = absoluteProductUrl } };
+    ViewData["Title"] = $"{product.Name} | {Model.StoreSettings.StoreName}";
+    ViewData["Description"] = string.IsNullOrWhiteSpace(product.Description) ? $"Shop {product.Name} at {Model.StoreSettings.StoreName}." : product.Description;
+    ViewData["OgType"] = "product";
+    ViewData["OgImage"] = images.FirstOrDefault();
+    ViewData["Canonical"] = absoluteProductUrl;
+}
+<script type="application/ld+json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(schema))</script>
+<div class="product-detail-page">
+    <div class="breadcrumbs"><a href="/">Home</a><span>/</span><a href="/#shop">Shop</a><span>/</span><span>@product.Name</span></div>
+    <section class="product-detail-layout">
+        <div class="detail-gallery">
+            <div class="detail-main-image"><img id="detail-main-image" src="@(images.FirstOrDefault() ?? "")" alt="@product.Name" /></div>
+            @if(images.Count>1){<div class="detail-thumbnails">@for(var i=0;i<images.Count;i++){<button class="detail-thumb @(i==0?"selected":"")" data-image="@images[i]" aria-label="Show product image @(i+1)"><img src="@images[i]" alt="" loading="lazy"/></button>}</div>}
+        </div>
+        <div class="detail-copy">
+            <p class="eyebrow">@(Model.StoreSettings.StoreName.ToUpperInvariant()) · @(product.CategoryInfo?.Name ?? product.Category)</p>
+            <h1>@product.Name</h1>
+            <div class="detail-price">@if(product.DiscountPrice.HasValue){<s id="detail-original">EGP @product.Price.ToString("N0")</s>}<strong id="detail-price">EGP @((product.DiscountPrice ?? product.Price).ToString("N0"))</strong></div>
+            <p class="detail-description">@product.Description</p>
+            @if(variants.Count>0){<label class="detail-option">Choose color / size<select id="detail-variant"><option value="">Select an available option</option>@foreach(var variant in variants.Where(v=>v.Stock>0)){var optionLabel=string.Join(" / ",new[]{variant.Color,variant.Size}.Where(s=>!string.IsNullOrWhiteSpace(s)));var variantBase=variant.Price??product.Price;var finalPrice=product.DiscountPrice.HasValue&&product.DiscountPrice<variantBase?product.DiscountPrice.Value:variantBase;<option value="@variant.Id" data-stock="@variant.Stock" data-price="@finalPrice" data-base-price="@variantBase">@(string.IsNullOrWhiteSpace(optionLabel)?variant.SKU:optionLabel) · @variant.Stock available</option>}</select></label>}
+            <p class="detail-stock" id="detail-stock">@(canOrder?(product.Stock<=5?"Low stock — order soon":"In stock"):"Out of stock")</p>
+            <div class="detail-quantity"><span>QUANTITY</span><button type="button" id="detail-minus" aria-label="Decrease quantity">−</button><input type="number" id="detail-quantity" value="1" min="1" max="@(product.Stock>0?product.Stock:1)"/><button type="button" id="detail-plus" aria-label="Increase quantity">+</button></div>
+            <button class="button button-dark detail-add" id="detail-add" data-product-id="@product.Id" @(canOrder?null:"disabled")>Add to bag <span>＋</span></button>
+            <p class="detail-small">Complimentary delivery over EGP 2,000 · Guest checkout · WhatsApp ordering</p>
+            <div class="detail-extra"><p><b>MADE FOR THE EVERYDAY</b><span>Thoughtfully chosen pieces, designed to stay in rotation.</span></p><p><b>NEED A HAND?</b><span>Questions about this piece? <a href="https://wa.me/@Model.StoreSettings.WhatsAppNumber">Talk to KENZ ↗</a></span></p></div>
+        </div>
+    </section>
+    @if(Model.RelatedProducts.Count>0){<section class="related-products"><div class="section-heading"><div><p class="eyebrow">A FEW MORE GOOD THINGS</p><h2>Pairs well with <em>you.</em></h2></div></div><div class="product-grid">@foreach(var related in Model.RelatedProducts){<article class="product-card"><a class="product-image" href="/product/@related.Id"><img src="@related.ImageUrl" alt="@related.Name" loading="lazy"/></a><div class="product-meta"><div><h3 class="product-name"><a href="/product/@related.Id">@related.Name</a></h3><div class="product-kind">@related.Category</div></div><div class="product-price">EGP @((related.DiscountPrice ?? related.Price).ToString("N0"))</div></div></article>}</div></section>}
+</div>
+@section Scripts {
+<script>
+(() => {
+  const selector=document.getElementById('detail-variant'),quantity=document.getElementById('detail-quantity'),stock=document.getElementById('detail-stock'),button=document.getElementById('detail-add');
+  const maxStock=()=>selector?Number(selector.selectedOptions[0]?.dataset.stock||0):Number(quantity.max||0);
+  const refresh=()=>{const max=maxStock();quantity.max=String(Math.max(max,1));if(Number(quantity.value)>max)quantity.value=String(Math.max(max,1));if(selector){const option=selector.selectedOptions[0],selected=selector.value;stock.textContent=selected?`${max} available`:'Choose an available option';button.disabled=!selected||max<1;if(selected){document.getElementById('detail-price').textContent=`EGP ${Number(option.dataset.price).toLocaleString('en-EG')}`;const original=document.getElementById('detail-original');if(original){const base=Number(option.dataset.basePrice),sale=Number(option.dataset.price);original.hidden=base===sale;original.textContent=`EGP ${base.toLocaleString('en-EG')}`;}}}};
+  selector?.addEventListener('change',refresh);document.getElementById('detail-minus').addEventListener('click',()=>quantity.value=String(Math.max(1,Number(quantity.value)-1)));document.getElementById('detail-plus').addEventListener('click',()=>quantity.value=String(Math.min(maxStock(),Number(quantity.value)+1)));
+  document.querySelectorAll('.detail-thumb').forEach(t=>t.addEventListener('click',()=>{document.getElementById('detail-main-image').src=t.dataset.image;document.querySelectorAll('.detail-thumb').forEach(x=>x.classList.toggle('selected',x===t));}));
+  button.addEventListener('click',()=>{if(button.disabled)return;const productId=button.dataset.productId,variantId=selector?.value||'',key=`${productId}::${variantId}`;let cart={};try{cart=JSON.parse(localStorage.getItem('kenz-bag')||'{}')||{};}catch{}const previous=cart[key],count=typeof previous==='number'?previous:(previous?.quantity||0);cart[key]={quantity:count+Number(quantity.value),variantId};localStorage.setItem('kenz-bag',JSON.stringify(cart));location.href='/?bag=open';});
+  document.getElementById('open-cart')?.addEventListener('click',()=>location.href='/?bag=open');refresh();
+})();
+</script>
+}

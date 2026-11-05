@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "KENZ Accessories",
+  "short_name": "KENZ",
+  "description": "Shop considered accessories from KENZ.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "background_color": "#f7f4ee",
+  "theme_color": "#3d281b",
+  "categories": ["shopping"],
+  "icons": [
+    { "src": "/images/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
