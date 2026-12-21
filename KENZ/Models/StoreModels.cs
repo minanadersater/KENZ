@@ -21,7 +21,16 @@ public sealed class StoreProduct
     public List<ProductImage> Images { get; set; } = [];
     [Range(0, 100000)] public int Stock { get; set; }
     public bool Active { get; set; } = true;
-    public bool Featured { get; set; }
+public bool Featured { get; set; }
+    [RegularExpression(@"^(https://\S+|/uploads/[\w.\-]+)?$"), StringLength(500)] public string? Model3dUrl { get; set; }
+    [StringLength(50)] public string? TryOnType { get; set; }
+    public float ArScale { get; set; } = 1.0f;
+    public float ArOffsetX { get; set; } = 0f;
+    public float ArOffsetY { get; set; } = 0f;
+    public float ArOffsetZ { get; set; } = 0f;
+    public float ArRotationX { get; set; } = 0f;
+    public float ArRotationY { get; set; } = 0f;
+    public float ArRotationZ { get; set; } = 0f;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     [NotMapped] public int Popularity { get; set; }

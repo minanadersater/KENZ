@@ -85,7 +85,43 @@ public sealed class AdminController(StoreService store, StoreDbContext db, IWebH
         var directory = Path.Combine(webRoot, "uploads"); Directory.CreateDirectory(directory);
         var fileName = $"{Guid.NewGuid():N}{extension}"; var path = Path.Combine(directory, fileName);
         await using (var output = System.IO.File.Create(path)) await image.CopyToAsync(output);
-        return Ok(new { url = $"/uploads/{fileName}" });
+return Ok(new { url = $"/uploads/{fileName}" });
+    }
+
+    [Authorize(Roles = "Admin"), HttpPost("admin/upload-model"), RequestSizeLimit(35 * 1024 * 1024)]
+    public async Task<IActionResult> UploadModel(IFormFile modelFile)
+    {
+        if (modelFile is null || modelFile.Length is 0 or > 30 * 1024 * 1024)
+            return BadRequest(new { error = "Choose a 3D model smaller than 30 MB." });
+
+        var buffer = new byte[12];
+        await using (var input = modelFile.OpenReadStream())
+            await input.ReadExactlyAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, modelFile.Length)));
+
+        string extension = ".glb";
+        // GLB magic number is 0x46546C67 ("glTF" in ASCII)
+        if (buffer[0] == 0x67 && buffer[1] == 0x6C && buffer[2] == 0x54 && buffer[3] == 0x46)
+        {
+            extension = ".glb";
+        }
+        else if (modelFile.FileName.EndsWith(".gltf", StringComparison.OrdinalIgnoreCase) || modelFile.FileName.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+        {
+            extension = Path.GetExtension(modelFile.FileName).ToLowerInvariant();
+        }
+        else
+        {
+            return BadRequest(new { error = "Upload a valid GLB or GLTF 3D model." });
+        }
+
+        var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
+        var directory = Path.Combine(webRoot, "uploads", "models");
+        Directory.CreateDirectory(directory);
+        var fileName = $"{Guid.NewGuid():N}{extension}";
+        var path = Path.Combine(directory, fileName);
+        await using (var output = System.IO.File.Create(path))
+            await modelFile.CopyToAsync(output);
+
+        return Ok(new { url = $"/uploads/models/{fileName}" });
     }
 
     [Authorize(Roles = "Admin"), HttpPost("admin/orders/{id}/status")]

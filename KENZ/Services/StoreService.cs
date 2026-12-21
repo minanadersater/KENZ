@@ -32,6 +32,15 @@ public sealed class StoreService(StoreDbContext db, IWebHostEnvironment environm
                     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
                     VALUES (N'20261104200935_Baseline', N'10.0.14');
                 END
+
+                IF OBJECT_ID(N'[Products]', N'U') IS NOT NULL
+                   AND COL_LENGTH(N'[Products]', N'ArOffsetX') IS NOT NULL
+                   AND OBJECT_ID(N'[__EFMigrationsHistory]', N'U') IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM [__EFMigrationsHistory] WHERE [MigrationId] = N'20261124221001_AddVirtualTryOn')
+                BEGIN
+                    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+                    VALUES (N'20261124221001_AddVirtualTryOn', N'10.0.14');
+                END
                 """, cancellationToken);
         }
         await db.Database.MigrateAsync(cancellationToken);
@@ -74,6 +83,22 @@ public sealed class StoreService(StoreDbContext db, IWebHostEnvironment environm
             ["PrivacyPolicy"] = "", ["TermsAndConditions"] = "", ["StoreLogoUrl"] = "", ["FaviconUrl"] = "", ["StoreDescription"] = "Objects of desire. Made for the everyday."
         };
         foreach (var setting in defaults) if (!await db.Settings.AnyAsync(x => x.Key == setting.Key, cancellationToken)) db.Settings.Add(new StoreSetting { Key = setting.Key, Value = setting.Value });
+        var existingVto = await db.Products.ToListAsync(cancellationToken);
+        foreach (var p in existingVto)
+        {
+            if (string.IsNullOrWhiteSpace(p.TryOnType) || (p.Id == "pearl-drop" && p.TryOnType == "ring"))
+            {
+                var id = p.Id.ToLowerInvariant();
+                var name = p.Name.ToLowerInvariant();
+                if (id.Contains("watch") || name.Contains("watch")) p.TryOnType = "watch";
+                else if (id.Contains("earring") || name.Contains("earring") || id.Contains("hoop") || name.Contains("hoop") || name.Contains("drop")) p.TryOnType = "earrings";
+                else if (id.Contains("sunglass") || name.Contains("sunglass") || name.Contains("glasses")) p.TryOnType = "sunglasses";
+                else if (id.Contains("necklace") || name.Contains("necklace") || name.Contains("chain") || name.Contains("pendant")) p.TryOnType = "necklace";
+                else if (id.Contains("cuff") || id.Contains("bracelet") || name.Contains("cuff") || name.Contains("bracelet")) p.TryOnType = "bracelet";
+                else if (id.Contains("ring") || name.Contains("ring") || name.Contains("signet")) p.TryOnType = "ring";
+                if (p.ArScale <= 0) p.ArScale = 1.0f;
+            }
+        }
         await db.SaveChangesAsync(cancellationToken);
     }
 
@@ -151,6 +176,15 @@ public sealed class StoreService(StoreDbContext db, IWebHostEnvironment environm
             current.Price = product.Price; current.DiscountPrice = product.DiscountPrice >= product.Price ? null : product.DiscountPrice;
             current.ImageUrl = product.ImageUrl; current.Colors = product.Colors; current.Sizes = product.Sizes;
             current.Active = product.Active; current.Featured = product.Featured; current.UpdatedAt = DateTime.UtcNow;
+            current.Model3dUrl = product.Model3dUrl;
+            current.TryOnType = product.TryOnType;
+            current.ArScale = product.ArScale > 0 ? product.ArScale : 1.0f;
+            current.ArOffsetX = product.ArOffsetX;
+            current.ArOffsetY = product.ArOffsetY;
+            current.ArOffsetZ = product.ArOffsetZ;
+            current.ArRotationX = product.ArRotationX;
+            current.ArRotationY = product.ArRotationY;
+            current.ArRotationZ = product.ArRotationZ;
             var incomingImages=product.Images??[];
             foreach(var oldImage in current.Images.ToList())
             {
@@ -240,8 +274,8 @@ public sealed class StoreService(StoreDbContext db, IWebHostEnvironment environm
             return true;
         }
         // Delete orphan local upload files
-        var localImages = new[] { product.ImageUrl }.Concat(product.Images.Select(i => i.Url))
-            .Where(u => u.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)).ToList();
+        var localImages = new[] { product.ImageUrl, product.Model3dUrl }.Concat(product.Images.Select(i => i.Url))
+            .Where(u => !string.IsNullOrEmpty(u) && u.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)).ToList();
         db.Products.Remove(product);
         await db.SaveChangesAsync();
         var webRoot = environment.WebRootPath ?? Path.Combine(environment.ContentRootPath, "wwwroot");
@@ -509,13 +543,13 @@ public sealed class StoreService(StoreDbContext db, IWebHostEnvironment environm
 
     private static List<StoreProduct> SeedProducts() =>
     [
-        new(){Id="sol-necklace",Name="Sol Chain Necklace",Description="A golden layer for every day.",Category="women",Price=1550,DiscountPrice=1250,Stock=12,Featured=true,ImageUrl="https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="forma-cuff",Name="Forma Cuff",Description="Sculptural brushed steel, made to wear on repeat.",Category="men",Price=980,Stock=9,ImageUrl="https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="luna-hoops",Name="Luna Mini Hoops",Description="A polished little classic.",Category="women",Price=950,DiscountPrice=790,Stock=15,ImageUrl="https://images.unsplash.com/photo-1630019852942-f89202989a59?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="atlas-watch",Name="Atlas Watch",Description="A considered timepiece for every day.",Category="men",Price=2450,Stock=5,ImageUrl="https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="pearl-drop",Name="Pearl Drop Earrings",Description="Freshwater pearls with an easy, modern shape.",Category="women",Price=1350,Stock=7,ImageUrl="https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="everyday-ring",Name="Everyday Signet",Description="A clean sterling silver signet.",Category="men",Price=1100,Stock=8,ImageUrl="https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="mira-bracelet",Name="Mira Bracelet",Description="A delicate gold plated bracelet.",Category="women",Price=890,Stock=10,ImageUrl="https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=800&q=82"},
-        new(){Id="coast-sunglasses",Name="Coast Sunglasses",Description="Polarized acetate for the weekender.",Category="men",Price=2100,DiscountPrice=1750,Stock=6,ImageUrl="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=82"}
+        new(){Id="sol-necklace",Name="Sol Chain Necklace",Description="A golden layer for every day.",Category="women",Price=1550,DiscountPrice=1250,Stock=12,Featured=true,TryOnType="necklace",ImageUrl="https://images.unsplash.com/photo-1611652022419-a9419f74343d?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="forma-cuff",Name="Forma Cuff",Description="Sculptural brushed steel, made to wear on repeat.",Category="men",Price=980,Stock=9,TryOnType="bracelet",ImageUrl="https://images.unsplash.com/photo-1611591437281-460bfbe1220a?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="luna-hoops",Name="Luna Mini Hoops",Description="A polished little classic.",Category="women",Price=950,DiscountPrice=790,Stock=15,TryOnType="earrings",ImageUrl="https://images.unsplash.com/photo-1630019852942-f89202989a59?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="atlas-watch",Name="Atlas Watch",Description="A considered timepiece for every day.",Category="men",Price=2450,Stock=5,TryOnType="watch",ImageUrl="https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="pearl-drop",Name="Pearl Drop Earrings",Description="Freshwater pearls with an easy, modern shape.",Category="women",Price=1350,Stock=7,TryOnType="earrings",ImageUrl="https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="everyday-ring",Name="Everyday Signet",Description="A clean sterling silver signet.",Category="men",Price=1100,Stock=8,TryOnType="ring",ImageUrl="https://images.unsplash.com/photo-1605100804763-247f67b3557e?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="mira-bracelet",Name="Mira Bracelet",Description="A delicate gold plated bracelet.",Category="women",Price=890,Stock=10,TryOnType="bracelet",ImageUrl="https://images.unsplash.com/photo-1617038220319-276d3cfab638?auto=format&fit=crop&w=800&q=82"},
+        new(){Id="coast-sunglasses",Name="Coast Sunglasses",Description="Polarized acetate for the weekender.",Category="men",Price=2100,DiscountPrice=1750,Stock=6,TryOnType="sunglasses",ImageUrl="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=82"}
     ];
 }

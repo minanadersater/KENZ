@@ -93,3 +93,58 @@
   .stat-card strong{font-size:23px}
   .coupon-form form{grid-template-columns:1fr}
 }
+
+/* VTO Calibration Controls */
+.ar-calibration-box {
+  background: #fdfcf9;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 14px 16px;
+  margin: 10px 0 14px;
+}
+.ar-calibration-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #efede8;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.ar-calibration-head b {
+  font-size: 11px;
+  color: var(--ink);
+  letter-spacing: .04em;
+}
+.ar-calibration-head small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.ar-calibration-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 14px;
+}
+@media (max-width: 800px) {
+  .ar-calibration-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.ar-calibration-grid label {
+  font-size: 9px;
+  color: #706b60;
+}
+.ar-calibration-grid input {
+  font-size: 11px !important;
+  padding: 6px 8px !important;
+  background: #fff !important;
+}
+.vto-badge {
+  background: #e9f0e8;
+  color: #3b6644;
+  font-weight: 600;
+  margin-top: 4px;
+  display: inline-block;
+  font-size: 8px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}

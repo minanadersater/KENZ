@@ -29,13 +29,137 @@
             <p class="detail-stock" id="detail-stock">@(canOrder?(product.Stock<=5?"Low stock — order soon":"In stock"):"Out of stock")</p>
             <div class="detail-quantity"><span>QUANTITY</span><button type="button" id="detail-minus" aria-label="Decrease quantity">−</button><input type="number" id="detail-quantity" value="1" min="1" max="@(product.Stock>0?product.Stock:1)"/><button type="button" id="detail-plus" aria-label="Increase quantity">+</button></div>
             <button class="button button-dark detail-add" id="detail-add" data-product-id="@product.Id" @(canOrder?null:"disabled")>Add to bag <span>＋</span></button>
+            @if(!string.IsNullOrWhiteSpace(product.TryOnType) && product.TryOnType != "none")
+            {
+                <button type="button" class="button button-secondary button-vto start-vto-btn" id="start-vto"
+                        data-tryon-type="@product.TryOnType"
+                        data-model-url="@product.Model3dUrl"
+                        data-scale="@product.ArScale"
+                        data-offset-x="@product.ArOffsetX"
+                        data-offset-y="@product.ArOffsetY"
+                        data-offset-z="@product.ArOffsetZ"
+                        data-rot-x="@product.ArRotationX"
+                        data-rot-y="@product.ArRotationY"
+                        data-rot-z="@product.ArRotationZ"
+                        data-product-name="@product.Name"
+                        data-product-price="EGP @((product.DiscountPrice ?? product.Price).ToString("N0"))"
+                        data-product-image="@(images.FirstOrDefault() ?? "")">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    <span>Virtual Try-On</span>
+                    <span class="vto-live-chip">LIVE AR</span>
+                </button>
+            }
             <p class="detail-small">Complimentary delivery over EGP 2,000 · Guest checkout · WhatsApp ordering</p>
             <div class="detail-extra"><p><b>MADE FOR THE EVERYDAY</b><span>Thoughtfully chosen pieces, designed to stay in rotation.</span></p><p><b>NEED A HAND?</b><span>Questions about this piece? <a href="https://wa.me/@Model.StoreSettings.WhatsAppNumber">Talk to KENZ ↗</a></span></p></div>
         </div>
     </section>
     @if(Model.RelatedProducts.Count>0){<section class="related-products"><div class="section-heading"><div><p class="eyebrow">A FEW MORE GOOD THINGS</p><h2>Pairs well with <em>you.</em></h2></div></div><div class="product-grid">@foreach(var related in Model.RelatedProducts){<article class="product-card"><a class="product-image" href="/product/@related.Id"><img src="@related.ImageUrl" alt="@related.Name" loading="lazy"/></a><div class="product-meta"><div><h3 class="product-name"><a href="/product/@related.Id">@related.Name</a></h3><div class="product-kind">@related.Category</div></div><div class="product-price">EGP @((related.DiscountPrice ?? related.Price).ToString("N0"))</div></div></article>}</div></section>}
 </div>
+
+<!-- Virtual Try-On Fullscreen AR Experience -->
+<div id="vto-modal" class="vto-modal" role="dialog" aria-modal="true" aria-label="Virtual Try-On" hidden>
+    <div class="vto-container">
+        <!-- Top Navigation / Status Header -->
+        <header class="vto-top-bar">
+            <div class="vto-brand">
+                <span class="vto-brand-title">KENZ</span>
+                <span class="vto-mode-tag" id="vto-mode-label">AR LIVE</span>
+            </div>
+            
+            <div class="vto-header-actions">
+                <button type="button" id="vto-switch-cam" class="vto-icon-btn" aria-label="Flip camera" title="Flip camera">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                    </svg>
+                </button>
+                <button type="button" id="vto-toggle-3d" class="vto-icon-btn" aria-label="3D Studio View" title="3D Studio Orbit Mode">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                        <line x1="12" y1="22.08" x2="12" y2="12"/>
+                    </svg>
+                </button>
+                <button type="button" id="vto-close" class="vto-icon-btn vto-close-btn" aria-label="Close Virtual Try-On" title="Close">
+                    ✕
+                </button>
+            </div>
+        </header>
+
+        <!-- Viewport Area (Video + Three.js WebGL Canvas) -->
+        <div id="vto-viewport" class="vto-viewport">
+            <video id="vto-video" playsinline muted autoplay></video>
+            <canvas id="vto-canvas"></canvas>
+
+            <!-- Status HUD Overlay -->
+            <div id="vto-status" class="vto-status" hidden>
+                <div class="vto-spinner"></div>
+                <span id="vto-status-text">Starting camera & AI engine...</span>
+            </div>
+
+            <!-- Fallback notice for camera permissions / desktop without camera -->
+            <div id="vto-fallback-notice" class="vto-fallback-notice" hidden>
+                <p>Camera is unavailable or permission was denied. Interactive 3D Studio mode is active.</p>
+                <button type="button" id="vto-retry-cam" class="button button-sm button-secondary">Enable Camera</button>
+            </div>
+
+            <!-- Privacy Badge -->
+            <div class="vto-privacy-badge">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Frames processed locally on device · Never stored</span>
+            </div>
+        </div>
+
+        <!-- Bottom Controls / Product Bar -->
+        <footer class="vto-bottom-bar">
+            <!-- Product Info & Direct Add -->
+            <div class="vto-product-summary">
+                <div class="vto-product-text">
+                    <strong id="vto-title">@product.Name</strong>
+                    <span id="vto-price">EGP @((product.DiscountPrice ?? product.Price).ToString("N0"))</span>
+                </div>
+                <button type="button" id="vto-add-bag" class="button button-dark button-sm">
+                    Add to Bag
+                </button>
+            </div>
+
+            <!-- Calibration / Size Adjustment -->
+            <div class="vto-calibration-bar">
+                <label for="vto-scale-slider" class="vto-cal-label">Size / Fit:</label>
+                <input type="range" id="vto-scale-slider" min="0.7" max="1.4" step="0.02" value="1.0" class="vto-slider" aria-label="Adjust product scale">
+                <button type="button" id="vto-reset-cal" class="vto-reset-btn" title="Reset scale">Reset</button>
+            </div>
+
+            <!-- Capture Snapshot Button -->
+            <div class="vto-capture-row">
+                <button type="button" id="vto-snapshot" class="vto-snapshot-btn" aria-label="Take high-res photo" title="Take photo">
+                    <span class="vto-snapshot-inner"></span>
+                </button>
+            </div>
+        </footer>
+
+        <!-- Snapshot Preview Overlay -->
+        <div id="vto-snapshot-overlay" class="vto-snapshot-overlay" hidden>
+            <div class="vto-snapshot-card">
+                <div class="vto-snapshot-header">
+                    <h3>Your Virtual Look</h3>
+                    <button type="button" id="vto-dismiss-photo" class="vto-icon-btn">✕</button>
+                </div>
+                <div class="vto-snapshot-img-wrap">
+                    <img id="vto-snapshot-img" alt="Virtual Try-On Screenshot" />
+                </div>
+                <div class="vto-snapshot-actions">
+                    <a id="vto-download-photo" download="kenz-virtual-tryon.jpg" class="button button-dark">Download Photo 📸</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
+<script src="~/js/vto-engine.js" asp-append-version="true"></script>
 <script>
 (() => {
   const selector=document.getElementById('detail-variant'),quantity=document.getElementById('detail-quantity'),stock=document.getElementById('detail-stock'),button=document.getElementById('detail-add');

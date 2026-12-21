@@ -429,6 +429,27 @@ namespace KENZ.Data.Migrations
                     b.Property<bool>("Active")
                         .HasColumnType("bit");
 
+                    b.Property<float>("ArOffsetX")
+                        .HasColumnType("real");
+
+                    b.Property<float>("ArOffsetY")
+                        .HasColumnType("real");
+
+                    b.Property<float>("ArOffsetZ")
+                        .HasColumnType("real");
+
+                    b.Property<float>("ArRotationX")
+                        .HasColumnType("real");
+
+                    b.Property<float>("ArRotationY")
+                        .HasColumnType("real");
+
+                    b.Property<float>("ArRotationZ")
+                        .HasColumnType("real");
+
+                    b.Property<float>("ArScale")
+                        .HasColumnType("real");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -458,6 +479,10 @@ namespace KENZ.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Model3dUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -473,6 +498,10 @@ namespace KENZ.Data.Migrations
 
                     b.Property<int>("Stock")
                         .HasColumnType("int");
+
+                    b.Property<string>("TryOnType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
